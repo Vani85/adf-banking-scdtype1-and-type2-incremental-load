@@ -114,7 +114,7 @@
 				"src_state != sink_state \r",
 				"|| \r",
 				"src_zip != sink_zip,",
-				"     disjoint: false) ~> splitInsertAndUpdate@(insert, update, ignore)",
+				"     disjoint: false) ~> splitInsertAndUpdate@(insert, update)",
 				"addCreatedUpdatedDateSrc select(mapColumn(",
 				"          src_customer_id = customer_id,",
 				"          src_first_name = first_name,",

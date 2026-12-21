@@ -85,7 +85,7 @@
 				"     broadcast: 'auto')~> join1",
 				"join1 split(isNull(sink_loan_id),",
 				"     src_customer_id != sink_customer_id|| src_loan_amount != sink_loan_amount|| src_loan_term != sink_loan_term ||src_interest_rate != sink_interest_rate,",
-				"     disjoint: false) ~> splitInsertAndUpdate@(insert, update, ignore)",
+				"     disjoint: false) ~> splitInsertAndUpdate@(insert, update)",
 				"derivedColumn1 select(mapColumn(",
 				"          src_loan_id = loan_id,",
 				"          src_customer_id = customer_id,",

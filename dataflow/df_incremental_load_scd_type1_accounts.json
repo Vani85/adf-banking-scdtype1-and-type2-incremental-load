@@ -87,7 +87,7 @@
 				"src_account_type != sink_account_type\r",
 				"|| \r",
 				"src_balance != sink_balance,",
-				"     disjoint: false) ~> splitInsertAndUpdate@(insert, update, ignore)",
+				"     disjoint: false) ~> splitInsertAndUpdate@(insert, update)",
 				"derivedColumn1 select(mapColumn(",
 				"          src_account_id = account_id,",
 				"          src_customer_id = customer_id,",
