@@ -26,13 +26,7 @@
 					"name": "filterNulls"
 				},
 				{
-					"name": "removeDuplicatesWindowFunction"
-				},
-				{
-					"name": "filterRowNum1"
-				},
-				{
-					"name": "removeRowNumColumn"
+					"name": "RemoveDuplicates"
 				}
 			],
 			"scriptLines": [
@@ -47,19 +41,11 @@
 				"     inferDriftedColumnTypes: true,",
 				"     ignoreNoFilesFound: false) ~> sourceLoanPayments",
 				"sourceLoanPayments filter(!isNull(payment_id) && !isNull(loan_id) && !isNull(payment_amount) && !isNull(payment_date)) ~> filterNulls",
-				"filterNulls window(over(payment_id),",
-				"     desc(payment_date, true),",
-				"     row_num = rowNumber()) ~> removeDuplicatesWindowFunction",
-				"removeDuplicatesWindowFunction filter(row_num == 1) ~> filterRowNum1",
-				"filterRowNum1 select(mapColumn(",
-				"          payment_id,",
-				"          loan_id,",
-				"          payment_date,",
-				"          payment_amount",
-				"     ),",
-				"     skipDuplicateMapInputs: true,",
-				"     skipDuplicateMapOutputs: true) ~> removeRowNumColumn",
-				"removeRowNumColumn sink(allowSchemaDrift: true,",
+				"filterNulls aggregate(groupBy(payment_id),",
+				"     loan_id = first(loan_id),",
+				"          payment_date = first(payment_date),",
+				"          payment_amount = first(payment_amount)) ~> RemoveDuplicates",
+				"RemoveDuplicates sink(allowSchemaDrift: true,",
 				"     validateSchema: false,",
 				"     format: 'parquet',",
 				"     umask: 0022,",
