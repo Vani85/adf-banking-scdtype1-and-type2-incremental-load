@@ -16,7 +16,7 @@
 			"location": {
 				"type": "AzureBlobFSLocation",
 				"folderPath": {
-					"value": "@dataset().folderName",
+					"value": "@concat(formatDateTime(utcNow(),'yyyy-MM-dd'),'/',dataset().folderName)",
 					"type": "Expression"
 				},
 				"fileSystem": "silver"

@@ -19,6 +19,7 @@
 					"value": "@dataset().fileName",
 					"type": "Expression"
 				},
+				"folderPath": "formatDateTime(utcNow(),'yyyy-MM-dd')",
 				"fileSystem": "bronze"
 			},
 			"columnDelimiter": ",",
