@@ -1,0 +1,73 @@
+{
+	"name": "df_loan_payments",
+	"properties": {
+		"type": "MappingDataFlow",
+		"typeProperties": {
+			"sources": [
+				{
+					"dataset": {
+						"referenceName": "ds_bronze_parameterized_filename",
+						"type": "DatasetReference"
+					},
+					"name": "sourceLoanPayments"
+				}
+			],
+			"sinks": [
+				{
+					"dataset": {
+						"referenceName": "ds_silver_parquet_parameterized_filename",
+						"type": "DatasetReference"
+					},
+					"name": "sinkLoanPayments"
+				}
+			],
+			"transformations": [
+				{
+					"name": "filterNulls"
+				},
+				{
+					"name": "removeDuplicatesWindowFunction"
+				},
+				{
+					"name": "filterRowNum1"
+				},
+				{
+					"name": "removeRowNumColumn"
+				}
+			],
+			"scriptLines": [
+				"source(output(",
+				"          payment_id as integer,",
+				"          loan_id as integer,",
+				"          payment_date as date,",
+				"          payment_amount as double",
+				"     ),",
+				"     allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     inferDriftedColumnTypes: true,",
+				"     ignoreNoFilesFound: false) ~> sourceLoanPayments",
+				"sourceLoanPayments filter(!isNull(payment_id) && !isNull(loan_id) && !isNull(payment_amount) && !isNull(payment_date)) ~> filterNulls",
+				"filterNulls window(over(payment_id),",
+				"     desc(payment_date, true),",
+				"     row_num = rowNumber()) ~> removeDuplicatesWindowFunction",
+				"removeDuplicatesWindowFunction filter(row_num == 1) ~> filterRowNum1",
+				"filterRowNum1 select(mapColumn(",
+				"          payment_id,",
+				"          loan_id,",
+				"          payment_date,",
+				"          payment_amount",
+				"     ),",
+				"     skipDuplicateMapInputs: true,",
+				"     skipDuplicateMapOutputs: true) ~> removeRowNumColumn",
+				"removeRowNumColumn sink(allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     format: 'parquet',",
+				"     umask: 0022,",
+				"     preCommands: [],",
+				"     postCommands: [],",
+				"     skipDuplicateMapInputs: true,",
+				"     skipDuplicateMapOutputs: true) ~> sinkLoanPayments"
+			]
+		}
+	}
+}
