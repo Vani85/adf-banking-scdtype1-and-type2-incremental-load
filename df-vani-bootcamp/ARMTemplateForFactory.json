@@ -102,6 +102,30 @@
 							"waitOnCompletion": true,
 							"parameters": {}
 						}
+					},
+					{
+						"name": "loanTransformations",
+						"type": "ExecutePipeline",
+						"dependsOn": [
+							{
+								"activity": "accountsTransformations",
+								"dependencyConditions": [
+									"Succeeded"
+								]
+							}
+						],
+						"policy": {
+							"secureInput": false
+						},
+						"userProperties": [],
+						"typeProperties": {
+							"pipeline": {
+								"referenceName": "pl-clean-loans",
+								"type": "PipelineReference"
+							},
+							"waitOnCompletion": true,
+							"parameters": {}
+						}
 					}
 				],
 				"policy": {
@@ -113,7 +137,8 @@
 			"dependsOn": [
 				"[concat(variables('factoryId'), '/pipelines/pl-bronze-ingestion')]",
 				"[concat(variables('factoryId'), '/pipelines/pl-clean-customers')]",
-				"[concat(variables('factoryId'), '/pipelines/pl-clean-accounts')]"
+				"[concat(variables('factoryId'), '/pipelines/pl-clean-accounts')]",
+				"[concat(variables('factoryId'), '/pipelines/pl-clean-loans')]"
 			]
 		},
 		{
