@@ -63,6 +63,29 @@
 					},
 					"waitOnCompletion": true
 				}
+			},
+			{
+				"name": "loanTransformations",
+				"type": "ExecutePipeline",
+				"dependsOn": [
+					{
+						"activity": "accountsTransformations",
+						"dependencyConditions": [
+							"Succeeded"
+						]
+					}
+				],
+				"policy": {
+					"secureInput": false
+				},
+				"userProperties": [],
+				"typeProperties": {
+					"pipeline": {
+						"referenceName": "pl-clean-loans",
+						"type": "PipelineReference"
+					},
+					"waitOnCompletion": true
+				}
 			}
 		],
 		"annotations": [],
