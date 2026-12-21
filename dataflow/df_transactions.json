@@ -26,13 +26,7 @@
 					"name": "filterNulls"
 				},
 				{
-					"name": "removeDuplicatesWindowFunction"
-				},
-				{
-					"name": "filterRowNum1"
-				},
-				{
-					"name": "removeRowNumColumn"
+					"name": "RemoveDuplicates"
 				}
 			],
 			"scriptLines": [
@@ -49,20 +43,12 @@
 				"     ignoreNoFilesFound: false) ~> sourceTransactions",
 				"sourceTransactions filter(!isNull(transaction_id) && !isNull(account_id) && !isNull(transaction_amount) \r",
 				"&& !isNull(transaction_date) && !isNull(transaction_type) && !(transaction_amount <= 0)) ~> filterNulls",
-				"filterNulls window(over(transaction_id),",
-				"     desc(transaction_date, true),",
-				"     row_num = rowNumber()) ~> removeDuplicatesWindowFunction",
-				"removeDuplicatesWindowFunction filter(row_num == 1) ~> filterRowNum1",
-				"filterRowNum1 select(mapColumn(",
-				"          transaction_id,",
-				"          account_id,",
-				"          transaction_date,",
-				"          transaction_amount,",
-				"          transaction_type",
-				"     ),",
-				"     skipDuplicateMapInputs: true,",
-				"     skipDuplicateMapOutputs: true) ~> removeRowNumColumn",
-				"removeRowNumColumn sink(allowSchemaDrift: true,",
+				"filterNulls aggregate(groupBy(transaction_id),",
+				"     account_id = first(account_id),",
+				"          transaction_date = first(transaction_date),",
+				"          transaction_amount = first(transaction_amount),",
+				"          transaction_type = first(transaction_type)) ~> RemoveDuplicates",
+				"RemoveDuplicates sink(allowSchemaDrift: true,",
 				"     validateSchema: false,",
 				"     format: 'parquet',",
 				"     umask: 0022,",
