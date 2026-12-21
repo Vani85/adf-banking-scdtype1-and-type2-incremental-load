@@ -31,6 +31,16 @@
 			{
 				"name": "transaction_type",
 				"type": "varchar"
+			},
+			{
+				"name": "CreatedDate",
+				"type": "datetime2",
+				"scale": 0
+			},
+			{
+				"name": "UpdatedDate",
+				"type": "datetime2",
+				"scale": 0
 			}
 		],
 		"typeProperties": {

@@ -34,6 +34,16 @@
 				"name": "loan_term",
 				"type": "int",
 				"precision": 10
+			},
+			{
+				"name": "CreatedDate",
+				"type": "datetime2",
+				"scale": 0
+			},
+			{
+				"name": "UpdatedDate",
+				"type": "datetime2",
+				"scale": 0
 			}
 		],
 		"typeProperties": {
