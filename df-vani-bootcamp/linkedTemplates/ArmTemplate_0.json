@@ -1193,14 +1193,14 @@
 								"referenceName": "ds_table_customers",
 								"type": "DatasetReference"
 							},
-							"name": "sink1"
+							"name": "sinkInsert"
 						},
 						{
 							"dataset": {
 								"referenceName": "ds_table_customers",
 								"type": "DatasetReference"
 							},
-							"name": "sink2"
+							"name": "sinkUpdate"
 						}
 					],
 					"transformations": [
@@ -1221,12 +1221,6 @@
 						},
 						{
 							"name": "addCreatedUpdatedDateSrc"
-						},
-						{
-							"name": "filterActiveRecords"
-						},
-						{
-							"name": "isActiveTrue"
 						},
 						{
 							"name": "isActiveFalse"
@@ -1264,9 +1258,9 @@
 						"     allowSchemaDrift: true,",
 						"     validateSchema: false,",
 						"     isolationLevel: 'READ_UNCOMMITTED',",
-						"     query: 'select * from customers where is_current = 1',",
+						"     query: 'select * from banking.customers where is_current = 1',",
 						"     format: 'query') ~> sqlDatabase",
-						"renameSrcColumns, filterActiveRecords join(src_customer_id == sink_customer_id,",
+						"renameSrcColumns, renameSinkColumns join(src_customer_id == sink_customer_id,",
 						"     joinType:'left',",
 						"     matchType:'exact',",
 						"     ignoreSpaces: false,",
@@ -1285,15 +1279,8 @@
 						"src_zip != sink_zip,",
 						"     disjoint: false) ~> splitInsertAndUpdate@(insert, update)",
 						"addCreatedUpdatedDateSrc select(mapColumn(",
-						"          src_customer_id = customer_id,",
-						"          src_first_name = first_name,",
-						"          src_last_name = last_name,",
-						"          src_address = address,",
-						"          src_city = city,",
-						"          src_state = state,",
-						"          src_zip = zip,",
-						"          src_created_date = created_date,",
-						"          src_updated_date = updated_date",
+						"          each(match(true()),",
+						"               concat('src_',$$) = $$)",
 						"     ),",
 						"     skipDuplicateMapInputs: true,",
 						"     skipDuplicateMapOutputs: true) ~> renameSrcColumns",
@@ -1314,11 +1301,10 @@
 						"isActiveFalse alterRow(updateIf(1==1)) ~> AlterRow1",
 						"sourceCustomersCleaned derive(customer_id = toInteger(customer_id),",
 						"          created_date = currentTimestamp(),",
-						"          updated_date = currentTimestamp()) ~> addCreatedUpdatedDateSrc",
-						"renameSinkColumns filter(sink_is_current == true()) ~> filterActiveRecords",
-						"splitInsertAndUpdate@insert derive(src_is_current = true()) ~> isActiveTrue",
+						"          updated_date = currentTimestamp(),",
+						"          is_current = true()) ~> addCreatedUpdatedDateSrc",
 						"splitInsertAndUpdate@update derive(src_is_current = false()) ~> isActiveFalse",
-						"isActiveTrue, splitInsertAndUpdate@update union(byName: true)~> union1",
+						"splitInsertAndUpdate@insert, splitInsertAndUpdate@update union(byName: true)~> union1",
 						"union1 sink(allowSchemaDrift: true,",
 						"     validateSchema: false,",
 						"     input(",
@@ -1352,7 +1338,7 @@
 						"          created_date = src_created_date,",
 						"          updated_date = src_updated_date,",
 						"          is_current = src_is_current",
-						"     )) ~> sink1",
+						"     )) ~> sinkInsert",
 						"AlterRow1 sink(allowSchemaDrift: true,",
 						"     validateSchema: false,",
 						"     input(",
@@ -1378,10 +1364,10 @@
 						"     errorHandlingOption: 'stopOnFirstError',",
 						"     mapColumn(",
 						"          updated_date = src_updated_date,",
-						"          customer_id = src_customer_id,",
+						"          customer_id = sink_customer_id,",
 						"          is_current = src_is_current,",
 						"          created_date = sink_created_date",
-						"     )) ~> sink2"
+						"     )) ~> sinkUpdate"
 					]
 				}
 			},
