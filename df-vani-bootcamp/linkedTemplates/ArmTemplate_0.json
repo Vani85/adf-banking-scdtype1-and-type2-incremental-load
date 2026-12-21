@@ -111,6 +111,7 @@
 				"typeProperties": {
 					"location": {
 						"type": "AzureBlobFSLocation",
+						"folderPath": "formatDateTime(utcNow(),'yyyy-MM-dd')",
 						"fileSystem": "bronze"
 					},
 					"columnDelimiter": ",",
@@ -147,6 +148,7 @@
 							"value": "@dataset().fileName",
 							"type": "Expression"
 						},
+						"folderPath": "formatDateTime(utcNow(),'yyyy-MM-dd')",
 						"fileSystem": "bronze"
 					},
 					"columnDelimiter": ",",
@@ -191,6 +193,7 @@
 				"typeProperties": {
 					"location": {
 						"type": "AzureBlobFSLocation",
+						"folderPath": "formatDateTime(utcNow(),'yyyy-MM-dd')",
 						"fileSystem": "silver"
 					},
 					"compressionCodec": "snappy"
@@ -221,7 +224,7 @@
 					"location": {
 						"type": "AzureBlobFSLocation",
 						"folderPath": {
-							"value": "@dataset().folderName",
+							"value": "@concat(formatDateTime(utcNow(),'yyyy-MM-dd'),'/',dataset().folderName)",
 							"type": "Expression"
 						},
 						"fileSystem": "silver"
