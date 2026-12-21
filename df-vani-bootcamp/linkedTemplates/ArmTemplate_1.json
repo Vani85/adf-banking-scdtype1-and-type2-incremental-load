@@ -650,6 +650,8 @@
 					{
 						"name": "loanTransformations",
 						"type": "ExecutePipeline",
+						"state": "Inactive",
+						"onInactiveMarkAs": "Succeeded",
 						"dependsOn": [
 							{
 								"activity": "accountsTransformations",
