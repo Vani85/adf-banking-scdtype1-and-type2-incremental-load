@@ -451,6 +451,50 @@
 							},
 							"traceLevel": "Fine"
 						}
+					},
+					{
+						"name": "df_loans_scdtype1",
+						"type": "ExecuteDataFlow",
+						"dependsOn": [
+							{
+								"activity": "df-loans",
+								"dependencyConditions": [
+									"Succeeded"
+								]
+							}
+						],
+						"policy": {
+							"timeout": "0.12:00:00",
+							"retry": 0,
+							"retryIntervalInSeconds": 30,
+							"secureOutput": false,
+							"secureInput": false
+						},
+						"userProperties": [],
+						"typeProperties": {
+							"dataflow": {
+								"referenceName": "df_incremental_load_scd_type1_loans",
+								"type": "DataFlowReference",
+								"parameters": {},
+								"datasetParameters": {
+									"sourceLoansCleaned": {
+										"folderName": {
+											"value": "@replace(pipeline().parameters.pfileName,'csv','')",
+											"type": "Expression"
+										}
+									},
+									"sqlDatabase": {},
+									"sink1": {},
+									"sink2": {}
+								}
+							},
+							"staging": {},
+							"compute": {
+								"coreCount": 8,
+								"computeType": "General"
+							},
+							"traceLevel": "Fine"
+						}
 					}
 				],
 				"policy": {
