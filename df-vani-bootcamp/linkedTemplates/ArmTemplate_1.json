@@ -479,7 +479,7 @@
 								"datasetParameters": {
 									"sourceLoansCleaned": {
 										"folderName": {
-											"value": "@replace(pipeline().parameters.pfileName,'csv','')",
+											"value": "@replace(pipeline().parameters.pfileName,'.csv','')",
 											"type": "Expression"
 										}
 									},
