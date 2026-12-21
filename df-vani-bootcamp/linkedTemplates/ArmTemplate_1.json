@@ -216,8 +216,8 @@
 										"folderName": "@replace(pipeline().parameters.pfileName, '.csv','')"
 									},
 									"sqlDatabase": {},
-									"sink1": {},
-									"sink2": {}
+									"sqlDBInsert": {},
+									"sqlDBUpdate": {}
 								}
 							},
 							"staging": {},

@@ -296,8 +296,8 @@
 										"folderName": "@replace(pipeline().parameters.pfileName, '.csv','')"
 									},
 									"sqlDatabase": {},
-									"sink1": {},
-									"sink2": {}
+									"sqlDBInsert": {},
+									"sqlDBUpdate": {}
 								}
 							},
 							"staging": {},
@@ -679,7 +679,10 @@
 				"typeProperties": {
 					"location": {
 						"type": "AzureBlobFSLocation",
-						"folderPath": "formatDateTime(utcNow(),'yyyy-MM-dd')",
+						"folderPath": {
+							"value": "@formatDateTime(utcNow(),'yyyy-MM-dd')",
+							"type": "Expression"
+						},
 						"fileSystem": "bronze"
 					},
 					"columnDelimiter": ",",
@@ -716,7 +719,10 @@
 							"value": "@dataset().fileName",
 							"type": "Expression"
 						},
-						"folderPath": "formatDateTime(utcNow(),'yyyy-MM-dd')",
+						"folderPath": {
+							"value": "@formatDateTime(utcNow(),'yyyy-MM-dd')",
+							"type": "Expression"
+						},
 						"fileSystem": "bronze"
 					},
 					"columnDelimiter": ",",
@@ -761,7 +767,10 @@
 				"typeProperties": {
 					"location": {
 						"type": "AzureBlobFSLocation",
-						"folderPath": "formatDateTime(utcNow(),'yyyy-MM-dd')",
+						"folderPath": {
+							"value": "@formatDateTime(utcNow(),'yyyy-MM-dd')",
+							"type": "Expression"
+						},
 						"fileSystem": "silver"
 					},
 					"compressionCodec": "snappy"
@@ -880,6 +889,16 @@
 						"type": "decimal",
 						"precision": 18,
 						"scale": 2
+					},
+					{
+						"name": "CreatedDate",
+						"type": "datetime2",
+						"scale": 0
+					},
+					{
+						"name": "UpdatedDate",
+						"type": "datetime2",
+						"scale": 0
 					}
 				],
 				"typeProperties": {
@@ -987,6 +1006,16 @@
 						"type": "decimal",
 						"precision": 18,
 						"scale": 2
+					},
+					{
+						"name": "CreatedDate",
+						"type": "datetime2",
+						"scale": 0
+					},
+					{
+						"name": "UpdatedDate",
+						"type": "datetime2",
+						"scale": 0
 					}
 				],
 				"typeProperties": {
@@ -1036,6 +1065,16 @@
 						"name": "loan_term",
 						"type": "int",
 						"precision": 10
+					},
+					{
+						"name": "CreatedDate",
+						"type": "datetime2",
+						"scale": 0
+					},
+					{
+						"name": "UpdatedDate",
+						"type": "datetime2",
+						"scale": 0
 					}
 				],
 				"typeProperties": {
@@ -1082,6 +1121,16 @@
 					{
 						"name": "transaction_type",
 						"type": "varchar"
+					},
+					{
+						"name": "CreatedDate",
+						"type": "datetime2",
+						"scale": 0
+					},
+					{
+						"name": "UpdatedDate",
+						"type": "datetime2",
+						"scale": 0
 					}
 				],
 				"typeProperties": {
@@ -1355,14 +1404,14 @@
 								"referenceName": "ds_table_accounts",
 								"type": "DatasetReference"
 							},
-							"name": "sink1"
+							"name": "sqlDBInsert"
 						},
 						{
 							"dataset": {
 								"referenceName": "ds_table_accounts",
 								"type": "DatasetReference"
 							},
-							"name": "sink2"
+							"name": "sqlDBUpdate"
 						}
 					],
 					"transformations": [
@@ -1373,16 +1422,16 @@
 							"name": "splitInsertAndUpdate"
 						},
 						{
-							"name": "select1"
+							"name": "renameSource"
 						},
 						{
-							"name": "select2"
+							"name": "renameSink"
 						},
 						{
 							"name": "AlterRow1"
 						},
 						{
-							"name": "derivedColumn1"
+							"name": "balanceAndDate"
 						}
 					],
 					"scriptLines": [
@@ -1400,13 +1449,15 @@
 						"          account_id as integer,",
 						"          customer_id as integer,",
 						"          account_type as string,",
-						"          balance as decimal(18,2)",
+						"          balance as decimal(18,2),",
+						"          CreatedDate as timestamp,",
+						"          UpdatedDate as timestamp",
 						"     ),",
 						"     allowSchemaDrift: true,",
 						"     validateSchema: false,",
 						"     isolationLevel: 'READ_UNCOMMITTED',",
 						"     format: 'table') ~> sqlDatabase",
-						"select1, select2 join(src_account_id == sink_account_id,",
+						"renameSource, renameSink join(src_account_id == sink_account_id,",
 						"     joinType:'left',",
 						"     matchType:'exact',",
 						"     ignoreSpaces: false,",
@@ -1418,31 +1469,31 @@
 						"|| \r",
 						"src_balance != sink_balance,",
 						"     disjoint: false) ~> splitInsertAndUpdate@(insert, update)",
-						"derivedColumn1 select(mapColumn(",
-						"          src_account_id = account_id,",
-						"          src_customer_id = customer_id,",
-						"          src_account_type = account_type,",
-						"          src_balance = balance",
+						"balanceAndDate select(mapColumn(",
+						"          each(match(true()),",
+						"               concat('src_',$$) = $$)",
 						"     ),",
 						"     skipDuplicateMapInputs: true,",
-						"     skipDuplicateMapOutputs: true) ~> select1",
+						"     skipDuplicateMapOutputs: true) ~> renameSource",
 						"sqlDatabase select(mapColumn(",
-						"          sink_account_id = account_id,",
-						"          sink_customer_id = customer_id,",
-						"          sink_account_type = account_type,",
-						"          sink_balance = balance",
+						"          each(match(true()),",
+						"               concat('sink_',$$) = $$)",
 						"     ),",
 						"     skipDuplicateMapInputs: true,",
-						"     skipDuplicateMapOutputs: true) ~> select2",
+						"     skipDuplicateMapOutputs: true) ~> renameSink",
 						"splitInsertAndUpdate@update alterRow(updateIf(1==1)) ~> AlterRow1",
-						"sourceAccountsCleaned derive(balance = toDecimal(balance, 18, 2)) ~> derivedColumn1",
+						"sourceAccountsCleaned derive(balance = toDecimal(balance, 18, 2),",
+						"          CreatedDate = currentTimestamp(),",
+						"          UpdatedDate = currentTimestamp()) ~> balanceAndDate",
 						"splitInsertAndUpdate@insert sink(allowSchemaDrift: true,",
 						"     validateSchema: false,",
 						"     input(",
 						"          account_id as integer,",
 						"          customer_id as integer,",
 						"          account_type as string,",
-						"          balance as decimal(18,2)",
+						"          balance as decimal(18,2),",
+						"          CreatedDate as timestamp,",
+						"          UpdatedDate as timestamp",
 						"     ),",
 						"     deletable:false,",
 						"     insertable:true,",
@@ -1456,15 +1507,19 @@
 						"          account_id = src_account_id,",
 						"          customer_id = src_customer_id,",
 						"          account_type = src_account_type,",
-						"          balance = src_balance",
-						"     )) ~> sink1",
+						"          balance = src_balance,",
+						"          CreatedDate = src_CreatedDate,",
+						"          UpdatedDate = src_UpdatedDate",
+						"     )) ~> sqlDBInsert",
 						"AlterRow1 sink(allowSchemaDrift: true,",
 						"     validateSchema: false,",
 						"     input(",
 						"          account_id as integer,",
 						"          customer_id as integer,",
 						"          account_type as string,",
-						"          balance as decimal(18,2)",
+						"          balance as decimal(18,2),",
+						"          CreatedDate as timestamp,",
+						"          UpdatedDate as timestamp",
 						"     ),",
 						"     deletable:false,",
 						"     insertable:false,",
@@ -1476,11 +1531,12 @@
 						"     skipDuplicateMapOutputs: true,",
 						"     errorHandlingOption: 'stopOnFirstError',",
 						"     mapColumn(",
-						"          account_id = src_account_id,",
+						"          account_id = sink_account_id,",
 						"          customer_id = src_customer_id,",
 						"          account_type = src_account_type,",
-						"          balance = src_balance",
-						"     )) ~> sink2"
+						"          balance = src_balance,",
+						"          UpdatedDate = src_UpdatedDate",
+						"     )) ~> sqlDBUpdate"
 					]
 				}
 			},
@@ -1607,7 +1663,9 @@
 						"          customer_id as integer,",
 						"          loan_amount as decimal(18,2),",
 						"          interest_rate as decimal(18,2),",
-						"          loan_term as integer",
+						"          loan_term as integer,",
+						"          CreatedDate as timestamp,",
+						"          UpdatedDate as timestamp",
 						"     ),",
 						"     deletable:false,",
 						"     insertable:true,",
@@ -1631,7 +1689,9 @@
 						"          customer_id as integer,",
 						"          loan_amount as decimal(18,2),",
 						"          interest_rate as decimal(18,2),",
-						"          loan_term as integer",
+						"          loan_term as integer,",
+						"          CreatedDate as timestamp,",
+						"          UpdatedDate as timestamp",
 						"     ),",
 						"     deletable:false,",
 						"     insertable:false,",
