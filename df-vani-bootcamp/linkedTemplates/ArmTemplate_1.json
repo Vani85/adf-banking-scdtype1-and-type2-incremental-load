@@ -13,6 +13,70 @@
 	},
 	"resources": [
 		{
+			"name": "[concat(parameters('factoryName'), '/df_loans')]",
+			"type": "Microsoft.DataFactory/factories/dataflows",
+			"apiVersion": "2018-06-01",
+			"properties": {
+				"type": "MappingDataFlow",
+				"typeProperties": {
+					"sources": [
+						{
+							"dataset": {
+								"referenceName": "ds_bronze_parameterized_filename",
+								"type": "DatasetReference"
+							},
+							"name": "sourceLoans"
+						}
+					],
+					"sinks": [
+						{
+							"dataset": {
+								"referenceName": "ds_silver_parquet_parameterized_filename",
+								"type": "DatasetReference"
+							},
+							"name": "sinkLoans"
+						}
+					],
+					"transformations": [
+						{
+							"name": "filterNulls"
+						},
+						{
+							"name": "RemoveDuplicates"
+						}
+					],
+					"scriptLines": [
+						"source(output(",
+						"          loan_id as integer,",
+						"          customer_id as integer,",
+						"          loan_amount as double,",
+						"          interest_rate as double,",
+						"          loan_term as integer",
+						"     ),",
+						"     allowSchemaDrift: true,",
+						"     validateSchema: false,",
+						"     inferDriftedColumnTypes: true,",
+						"     ignoreNoFilesFound: false) ~> sourceLoans",
+						"sourceLoans filter(!isNull(loan_id) && !isNull(customer_id) && !isNull(loan_amount)) ~> filterNulls",
+						"filterNulls aggregate(groupBy(loan_id),",
+						"     customer_id = first(customer_id),",
+						"          loan_amount = first(loan_amount),",
+						"          interest_rate = first(interest_rate),",
+						"          loan_term = first(loan_term)) ~> RemoveDuplicates",
+						"RemoveDuplicates sink(allowSchemaDrift: true,",
+						"     validateSchema: false,",
+						"     format: 'parquet',",
+						"     umask: 0022,",
+						"     preCommands: [],",
+						"     postCommands: [],",
+						"     skipDuplicateMapInputs: true,",
+						"     skipDuplicateMapOutputs: true) ~> sinkLoans"
+					]
+				}
+			},
+			"dependsOn": []
+		},
+		{
 			"name": "[concat(parameters('factoryName'), '/df_transactions')]",
 			"type": "Microsoft.DataFactory/factories/dataflows",
 			"apiVersion": "2018-06-01",
@@ -42,13 +106,7 @@
 							"name": "filterNulls"
 						},
 						{
-							"name": "removeDuplicatesWindowFunction"
-						},
-						{
-							"name": "filterRowNum1"
-						},
-						{
-							"name": "removeRowNumColumn"
+							"name": "RemoveDuplicates"
 						}
 					],
 					"scriptLines": [
@@ -65,20 +123,12 @@
 						"     ignoreNoFilesFound: false) ~> sourceTransactions",
 						"sourceTransactions filter(!isNull(transaction_id) && !isNull(account_id) && !isNull(transaction_amount) \r",
 						"&& !isNull(transaction_date) && !isNull(transaction_type) && !(transaction_amount <= 0)) ~> filterNulls",
-						"filterNulls window(over(transaction_id),",
-						"     desc(transaction_date, true),",
-						"     row_num = rowNumber()) ~> removeDuplicatesWindowFunction",
-						"removeDuplicatesWindowFunction filter(row_num == 1) ~> filterRowNum1",
-						"filterRowNum1 select(mapColumn(",
-						"          transaction_id,",
-						"          account_id,",
-						"          transaction_date,",
-						"          transaction_amount,",
-						"          transaction_type",
-						"     ),",
-						"     skipDuplicateMapInputs: true,",
-						"     skipDuplicateMapOutputs: true) ~> removeRowNumColumn",
-						"removeRowNumColumn sink(allowSchemaDrift: true,",
+						"filterNulls aggregate(groupBy(transaction_id),",
+						"     account_id = first(account_id),",
+						"          transaction_date = first(transaction_date),",
+						"          transaction_amount = first(transaction_amount),",
+						"          transaction_type = first(transaction_type)) ~> RemoveDuplicates",
+						"RemoveDuplicates sink(allowSchemaDrift: true,",
 						"     validateSchema: false,",
 						"     format: 'parquet',",
 						"     umask: 0022,",
@@ -415,7 +465,9 @@
 				"annotations": [],
 				"lastPublishTime": "2026-12-18T23:22:03Z"
 			},
-			"dependsOn": []
+			"dependsOn": [
+				"[concat(variables('factoryId'), '/dataflows/df_loans')]"
+			]
 		},
 		{
 			"name": "[concat(parameters('factoryName'), '/pl-clean-transactions')]",
