@@ -13,6 +13,68 @@
 	},
 	"resources": [
 		{
+			"name": "[concat(parameters('factoryName'), '/df_loan_payments')]",
+			"type": "Microsoft.DataFactory/factories/dataflows",
+			"apiVersion": "2018-06-01",
+			"properties": {
+				"type": "MappingDataFlow",
+				"typeProperties": {
+					"sources": [
+						{
+							"dataset": {
+								"referenceName": "ds_bronze_parameterized_filename",
+								"type": "DatasetReference"
+							},
+							"name": "sourceLoanPayments"
+						}
+					],
+					"sinks": [
+						{
+							"dataset": {
+								"referenceName": "ds_silver_parquet_parameterized_filename",
+								"type": "DatasetReference"
+							},
+							"name": "sinkLoanPayments"
+						}
+					],
+					"transformations": [
+						{
+							"name": "filterNulls"
+						},
+						{
+							"name": "RemoveDuplicates"
+						}
+					],
+					"scriptLines": [
+						"source(output(",
+						"          payment_id as integer,",
+						"          loan_id as integer,",
+						"          payment_date as date,",
+						"          payment_amount as double",
+						"     ),",
+						"     allowSchemaDrift: true,",
+						"     validateSchema: false,",
+						"     inferDriftedColumnTypes: true,",
+						"     ignoreNoFilesFound: false) ~> sourceLoanPayments",
+						"sourceLoanPayments filter(!isNull(payment_id) && !isNull(loan_id) && !isNull(payment_amount) && !isNull(payment_date)) ~> filterNulls",
+						"filterNulls aggregate(groupBy(payment_id),",
+						"     loan_id = first(loan_id),",
+						"          payment_date = first(payment_date),",
+						"          payment_amount = first(payment_amount)) ~> RemoveDuplicates",
+						"RemoveDuplicates sink(allowSchemaDrift: true,",
+						"     validateSchema: false,",
+						"     format: 'parquet',",
+						"     umask: 0022,",
+						"     preCommands: [],",
+						"     postCommands: [],",
+						"     skipDuplicateMapInputs: true,",
+						"     skipDuplicateMapOutputs: true) ~> sinkLoanPayments"
+					]
+				}
+			},
+			"dependsOn": []
+		},
+		{
 			"name": "[concat(parameters('factoryName'), '/df_loans')]",
 			"type": "Microsoft.DataFactory/factories/dataflows",
 			"apiVersion": "2018-06-01",
@@ -404,7 +466,9 @@
 				"annotations": [],
 				"lastPublishTime": "2026-12-18T23:22:03Z"
 			},
-			"dependsOn": []
+			"dependsOn": [
+				"[concat(variables('factoryId'), '/dataflows/df_loan_payments')]"
+			]
 		},
 		{
 			"name": "[concat(parameters('factoryName'), '/pl-clean-loans')]",
@@ -455,6 +519,8 @@
 					{
 						"name": "df_loans_scdtype1",
 						"type": "ExecuteDataFlow",
+						"state": "Inactive",
+						"onInactiveMarkAs": "Succeeded",
 						"dependsOn": [
 							{
 								"activity": "df-loans",
@@ -650,14 +716,9 @@
 					{
 						"name": "sendEmailBronzeIngestionFailure",
 						"type": "WebActivity",
-						"dependsOn": [
-							{
-								"activity": "bronzeIngestion",
-								"dependencyConditions": [
-									"Failed"
-								]
-							}
-						],
+						"state": "Inactive",
+						"onInactiveMarkAs": "Succeeded",
+						"dependsOn": [],
 						"policy": {
 							"timeout": "0.12:00:00",
 							"retry": 0,
@@ -679,14 +740,9 @@
 					{
 						"name": "sendEmailCustomerTransformationFailure",
 						"type": "WebActivity",
-						"dependsOn": [
-							{
-								"activity": "customersTransformations",
-								"dependencyConditions": [
-									"Failed"
-								]
-							}
-						],
+						"state": "Inactive",
+						"onInactiveMarkAs": "Succeeded",
+						"dependsOn": [],
 						"policy": {
 							"timeout": "0.12:00:00",
 							"retry": 0,
@@ -708,14 +764,9 @@
 					{
 						"name": "sendEmailAccountsTransformationFailure_copy1",
 						"type": "WebActivity",
-						"dependsOn": [
-							{
-								"activity": "accountsTransformations",
-								"dependencyConditions": [
-									"Failed"
-								]
-							}
-						],
+						"state": "Inactive",
+						"onInactiveMarkAs": "Succeeded",
+						"dependsOn": [],
 						"policy": {
 							"timeout": "0.12:00:00",
 							"retry": 0,
@@ -731,6 +782,129 @@
 							"body": {
 								"value": "@concat(\n  '{',\n  '\"PipelineName\":\"', pipeline().Pipeline, '\",',\n  '\"RunId\":\"', pipeline().RunId, '\",',\n  '\"WorkspaceName\":\"', pipeline().DataFactory, '\",',\n  '\"ErrorMessage\":\"', activity('accountsTransformations').Error.Message, '\"',\n  '}'\n)",
 								"type": "Expression"
+							}
+						}
+					},
+					{
+						"name": "Execute Pipeline1",
+						"type": "ExecutePipeline",
+						"dependsOn": [
+							{
+								"activity": "bronzeIngestion",
+								"dependencyConditions": [
+									"Failed"
+								]
+							}
+						],
+						"policy": {
+							"secureInput": false
+						},
+						"userProperties": [],
+						"typeProperties": {
+							"pipeline": {
+								"referenceName": "pl-handle-error",
+								"type": "PipelineReference"
+							},
+							"waitOnCompletion": true,
+							"parameters": {
+								"PipelineName": {
+									"value": "@pipeline().Pipeline",
+									"type": "Expression"
+								},
+								"RunId": {
+									"value": "@pipeline().RunId",
+									"type": "Expression"
+								},
+								"ErrorMessage": {
+									"value": "@activity('bronzeIngestion').Error.Message",
+									"type": "Expression"
+								},
+								"Workspace": {
+									"value": "@pipeline().DataFactory",
+									"type": "Expression"
+								}
+							}
+						}
+					},
+					{
+						"name": "Execute Pipeline1_copy1",
+						"type": "ExecutePipeline",
+						"dependsOn": [
+							{
+								"activity": "customersTransformations",
+								"dependencyConditions": [
+									"Failed"
+								]
+							}
+						],
+						"policy": {
+							"secureInput": false
+						},
+						"userProperties": [],
+						"typeProperties": {
+							"pipeline": {
+								"referenceName": "pl-handle-error",
+								"type": "PipelineReference"
+							},
+							"waitOnCompletion": true,
+							"parameters": {
+								"PipelineName": {
+									"value": "@pipeline().Pipeline",
+									"type": "Expression"
+								},
+								"RunId": {
+									"value": "@pipeline().RunId",
+									"type": "Expression"
+								},
+								"ErrorMessage": {
+									"value": "@activity('customersTransformations').Error.Message",
+									"type": "Expression"
+								},
+								"Workspace": {
+									"value": "@pipeline().DataFactory",
+									"type": "Expression"
+								}
+							}
+						}
+					},
+					{
+						"name": "Execute Pipeline1_copy1_copy1",
+						"type": "ExecutePipeline",
+						"dependsOn": [
+							{
+								"activity": "accountsTransformations",
+								"dependencyConditions": [
+									"Failed"
+								]
+							}
+						],
+						"policy": {
+							"secureInput": false
+						},
+						"userProperties": [],
+						"typeProperties": {
+							"pipeline": {
+								"referenceName": "pl-handle-error",
+								"type": "PipelineReference"
+							},
+							"waitOnCompletion": true,
+							"parameters": {
+								"PipelineName": {
+									"value": "@pipeline().Pipeline",
+									"type": "Expression"
+								},
+								"RunId": {
+									"value": "@pipeline().RunId",
+									"type": "Expression"
+								},
+								"ErrorMessage": {
+									"value": "@activity('accountsTransformations').Error.Message",
+									"type": "Expression"
+								},
+								"Workspace": {
+									"value": "@pipeline().DataFactory",
+									"type": "Expression"
+								}
 							}
 						}
 					}

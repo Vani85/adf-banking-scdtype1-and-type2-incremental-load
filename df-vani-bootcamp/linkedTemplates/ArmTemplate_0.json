@@ -33,6 +33,57 @@
 	},
 	"resources": [
 		{
+			"name": "[concat(parameters('factoryName'), '/pl-handle-error')]",
+			"type": "Microsoft.DataFactory/factories/pipelines",
+			"apiVersion": "2018-06-01",
+			"properties": {
+				"activities": [
+					{
+						"name": "sendEmailOnFailure",
+						"type": "WebActivity",
+						"dependsOn": [],
+						"policy": {
+							"timeout": "0.12:00:00",
+							"retry": 0,
+							"retryIntervalInSeconds": 30,
+							"secureOutput": false,
+							"secureInput": false
+						},
+						"userProperties": [],
+						"typeProperties": {
+							"method": "POST",
+							"headers": {},
+							"url": "https://prod-14.northcentralus.logic.azure.com:443/workflows/97883f50f43c44889e896107a0bc55b2/triggers/When_an_HTTP_request_is_received/paths/invoke?api-version=2016-10-01&sp=%2Ftriggers%2FWhen_an_HTTP_request_is_received%2Frun&sv=1.0&sig=Yuidaz6MK_PP89cttwixiZPXTe-civCzMrgOBGzRn-o",
+							"body": {
+								"value": "@concat(\n  '{',\n  '\"PipelineName\":\"', pipeline().parameters.PipelineName, '\",',\n  '\"RunId\":\"', pipeline().parameters.RunId, '\",',\n  '\"WorkspaceName\":\"', pipeline().parameters.Workspace, '\",',\n  '\"ErrorMessage\":\"', pipeline().parameters.ErrorMessage, '\"',\n  '}'\n)",
+								"type": "Expression"
+							}
+						}
+					}
+				],
+				"policy": {
+					"elapsedTimeMetric": {}
+				},
+				"parameters": {
+					"PipelineName": {
+						"type": "string",
+						"defaultValue": "master"
+					},
+					"RunId": {
+						"type": "string"
+					},
+					"ErrorMessage": {
+						"type": "string"
+					},
+					"Workspace": {
+						"type": "string"
+					}
+				},
+				"annotations": []
+			},
+			"dependsOn": []
+		},
+		{
 			"name": "[concat(parameters('factoryName'), '/AzureKeyVault1')]",
 			"type": "Microsoft.DataFactory/factories/linkedServices",
 			"apiVersion": "2018-06-01",
@@ -1374,71 +1425,6 @@
 			"dependsOn": [
 				"[concat(variables('factoryId'), '/datasets/ds_silver_parquet_parameterized_filename')]",
 				"[concat(variables('factoryId'), '/datasets/ds_table_customers')]"
-			]
-		},
-		{
-			"name": "[concat(parameters('factoryName'), '/df_loan_payments')]",
-			"type": "Microsoft.DataFactory/factories/dataflows",
-			"apiVersion": "2018-06-01",
-			"properties": {
-				"type": "MappingDataFlow",
-				"typeProperties": {
-					"sources": [
-						{
-							"dataset": {
-								"referenceName": "ds_bronze_parameterized_filename",
-								"type": "DatasetReference"
-							},
-							"name": "sourceLoanPayments"
-						}
-					],
-					"sinks": [
-						{
-							"dataset": {
-								"referenceName": "ds_silver_parquet_parameterized_filename",
-								"type": "DatasetReference"
-							},
-							"name": "sinkLoanPayments"
-						}
-					],
-					"transformations": [
-						{
-							"name": "filterNulls"
-						},
-						{
-							"name": "RemoveDuplicates"
-						}
-					],
-					"scriptLines": [
-						"source(output(",
-						"          payment_id as integer,",
-						"          loan_id as integer,",
-						"          payment_date as date,",
-						"          payment_amount as double",
-						"     ),",
-						"     allowSchemaDrift: true,",
-						"     validateSchema: false,",
-						"     inferDriftedColumnTypes: true,",
-						"     ignoreNoFilesFound: false) ~> sourceLoanPayments",
-						"sourceLoanPayments filter(!isNull(payment_id) && !isNull(loan_id) && !isNull(payment_amount) && !isNull(payment_date)) ~> filterNulls",
-						"filterNulls aggregate(groupBy(payment_id),",
-						"     loan_id = first(loan_id),",
-						"          payment_date = first(payment_date),",
-						"          payment_amount = first(payment_amount)) ~> RemoveDuplicates",
-						"RemoveDuplicates sink(allowSchemaDrift: true,",
-						"     validateSchema: false,",
-						"     format: 'parquet',",
-						"     umask: 0022,",
-						"     preCommands: [],",
-						"     postCommands: [],",
-						"     skipDuplicateMapInputs: true,",
-						"     skipDuplicateMapOutputs: true) ~> sinkLoanPayments"
-					]
-				}
-			},
-			"dependsOn": [
-				"[concat(variables('factoryId'), '/datasets/ds_bronze_parameterized_filename')]",
-				"[concat(variables('factoryId'), '/datasets/ds_silver_parquet_parameterized_filename')]"
 			]
 		}
 	]
