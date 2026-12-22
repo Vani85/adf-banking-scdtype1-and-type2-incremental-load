@@ -43,6 +43,8 @@
 			{
 				"name": "df_loans_scdtype1",
 				"type": "ExecuteDataFlow",
+				"state": "Inactive",
+				"onInactiveMarkAs": "Succeeded",
 				"dependsOn": [
 					{
 						"activity": "df-loans",
