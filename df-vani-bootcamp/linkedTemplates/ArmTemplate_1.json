@@ -648,32 +648,6 @@
 						}
 					},
 					{
-						"name": "loanTransformations",
-						"type": "ExecutePipeline",
-						"state": "Inactive",
-						"onInactiveMarkAs": "Succeeded",
-						"dependsOn": [
-							{
-								"activity": "accountsTransformations",
-								"dependencyConditions": [
-									"Succeeded"
-								]
-							}
-						],
-						"policy": {
-							"secureInput": false
-						},
-						"userProperties": [],
-						"typeProperties": {
-							"pipeline": {
-								"referenceName": "pl-clean-loans",
-								"type": "PipelineReference"
-							},
-							"waitOnCompletion": true,
-							"parameters": {}
-						}
-					},
-					{
 						"name": "sendEmailBronzeIngestionFailure",
 						"type": "WebActivity",
 						"dependsOn": [
@@ -769,8 +743,7 @@
 			},
 			"dependsOn": [
 				"[concat(variables('factoryId'), '/pipelines/pl-clean-customers')]",
-				"[concat(variables('factoryId'), '/pipelines/pl-clean-accounts')]",
-				"[concat(variables('factoryId'), '/pipelines/pl-clean-loans')]"
+				"[concat(variables('factoryId'), '/pipelines/pl-clean-accounts')]"
 			]
 		}
 	]
